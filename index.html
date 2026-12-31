@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glowing 3D Rose</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const P = [];
+const rand = Math.random, TAU = Math.PI * 2;
+const add = (x, y, z, color) => P.push({ x, y, z, color });
+
+// Flower
+for (let i = 0; i < 14000; i++) {
+  const x = Math.sqrt(rand());
+  const t = -TAU + rand() * 17 * Math.PI;
+  const phi = (Math.PI / 2) * Math.exp(-t / (8 * Math.PI));
+  const m = ((3.6 * t) % TAU + TAU) % TAU;
+  const u = 1 - Math.pow(1 - m / Math.PI, 4) / 2;
+  const y = 2 * (x * x - x) ** 2 * Math.sin(phi);
+  const r = u * (x * Math.sin(phi) + y * Math.cos(phi));
+  const z = u * (x * Math.cos(phi) - y * Math.sin(phi));
+  add(r * Math.sin(t), r * Math.cos(t), z,
+      `hsl(${345 + rand() * 12}, 100%, ${28 + x * x * 40}%)`);
+}
+
+// Stem
+const stemX = z => 0.12 * Math.sin(1.8 * z);
+for (let i = 0; i < 1500; i++) {
+  const z = -1.9 + rand() * 1.9, a = rand() * TAU;
+  add(stemX(z) + 0.03 * Math.cos(a), 0.03 * Math.sin(a), z, "#2e9e45");
+}
+
+// Leaves
+for (const [z0, dir] of [[-1.0, 1], [-1.4, -1]]) {
+  for (let i = 0; i < 1200; i++) {
+    const s = rand(), w = rand() * 2 - 1;
+    add(stemX(z0) + dir * 0.7 * s,
+        0.22 * w * Math.sin(Math.PI * s),
+        z0 + 0.35 * Math.sin(Math.PI * s * 0.7) + 0.08 * w * w,
+        `hsl(130, 70%, ${25 + rand() * 25}%)`);
+  }
+}
+
+// Draw from bottom to top
+P.sort((a, b) => a.z - b.z);
+
+let W, H;
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * d; canvas.height = H * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+let start = null;
+canvas.addEventListener("click", () => start = null); // tap to replay
+
+function frame(now) {
+  if (start === null) start = now;
+  const time = (now - start) / 1000;
+  const shown = Math.floor(P.length * Math.min(time / 6, 1));
+  const angle = time * 0.6, tilt = 0.55;
+  const ca = Math.cos(angle), sa = Math.sin(angle);
+  const ct = Math.cos(tilt), st = Math.sin(tilt);
+  const scale = Math.min(W / 2.4, H / 3.4);
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "lighter"; // glow
+  ctx.globalAlpha = 0.7;
+
+  for (let i = 0; i < shown; i++) {
+    const p = P[i];
+    const x = p.x * ca - p.y * sa;
+    const y = p.x * sa + p.y * ca;
+    const up = p.z * ct + y * st;
+    const k = 4 / (4 + y * ct - p.z * st); // perspective
+    ctx.fillStyle = p.color;
+    ctx.fillRect(W / 2 + x * k * scale, H * 0.4 - up * k * scale, 1.8 * k, 1.8 * k);
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
